@@ -58,12 +58,22 @@ export function check(input, strict=false) {
   const digits=clean.split('.')[1]?.length ?? 0
   if (clean.replace(/[-+.]/g,'').length>14) return unknown('Value exceeds the supported precision.')
   const scale=10n**BigInt(digits)
-  const delta=BigInt(clean.replace('.',''))*BigInt(denominator)-BigInt(numerator)*scale
+  const scaledClaim=BigInt(clean.replace('.',''))
+  const delta=scaledClaim*BigInt(denominator)-BigInt(numerator)*scale
   const abs=delta<0n ? -delta : delta
   const accepted=strict ? abs===0n : 2n*abs<=BigInt(denominator)
-  const alternate = !accepted && !percent ? data[key].findIndex((value,j)=>
-    j!==i && BigInt(clean.replace('.',''))*BigInt(factor)===BigInt(value)*scale) : -1
-  const hint = alternate>=0 ? 'This amount matches FY'+periods[alternate]+'. Check the column year.' : undefined
+  let hint
+  if (!accepted && !percent) {
+    const alternate=data[key].findIndex((value,j)=>
+      j!==i && scaledClaim*BigInt(factor)===BigInt(value)*scale)
+    const otherFactor=factor===1000 ? 1n : 1000n
+    if (alternate>=0) {
+      hint='This amount matches FY'+periods[alternate]+'. Check the column year.'
+    } else if (scaledClaim*otherFactor===BigInt(a)*scale) {
+      const otherUnit=otherFactor===1n ? 'USD m' : 'USD bn'
+      hint='This figure matches FY'+year+' exactly in '+otherUnit+'. Check the unit.'
+    }
+  }
   return {input,metric,year,hint,claimed:Number(clean),expected:numerator/denominator,
     unit:percent?'%':factor===1000?'USD bn':'USD m',formula,evidence,source:filing,
     difference:Number(delta)/Number(scale)/denominator, tolerance:strict?0:0.5/Number(scale),

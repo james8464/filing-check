@@ -51,3 +51,18 @@ for (const input of ['FY2022 assets = 3m','FY2022 revenue growth = 1%','FY2025 r
   'FY2024 revenue = 123456789012345m','FY2024 constructor = 1m','FY2024 revenue = EUR 391035m']){
   test('unsupported: '+input,()=>assert.equal(check(input).status,'Unsupported'))
 }
+
+test('flags billions labelled as millions without accepting the claim',()=>{
+  const result=check('FY2024 revenue = $391.035m',true)
+  assert.equal(result.status,'Mismatch')
+  assert.match(result.hint,/USD bn/)
+  assert.equal(result.unit,'USD m')
+})
+test('flags millions labelled as billions on the balance sheet',()=>{
+  assert.match(check('FY2024 assets = $364,980bn').hint,/USD m/)
+})
+test('avoids unit hints for near misses, percentages and valid claims',()=>{
+  for(const claim of ['2024 revenue = 391.04m','2024 net margin = 24,000%','2024 assets = 364.98bn']){
+    assert.equal(check(claim).hint,undefined)
+  }
+})

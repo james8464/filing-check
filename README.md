@@ -24,7 +24,7 @@ My [FinQA analysis](https://james8464.github.io/finqa-reliability/) found that t
 1. Parse a fiscal year, a supported metric, a signed decimal and a unit. Unrecognised input stays visible as unsupported.
 2. Look up the exact year and statement line. Normalise USD billions to millions. Compute margin as profit divided by sales and growth as the change divided by the prior year.
 3. Compare integer cross-products with BigInt. The default allows half a unit in the last displayed decimal place, including ties. Exact mode requires equality. Display values use up to eight decimal places.
-4. For monetary mismatches, check whether a different fiscal year exactly matches the claimed amount. A match is a clue, not proof of the cause.
+4. For monetary mismatches, check for an exact match in a different fiscal year or in the other unit. Try `FY2024 revenue = $391.035m`. The figure matches in billions, so the checker suggests reviewing the unit and keeps the original claim flagged.
 
 ## Scope and evidence
 
