@@ -6,7 +6,7 @@
 
 ## Try it
 
-Paste one Apple claim per line. The middle two examples contain deliberate errors.
+Select Apple or Microsoft. Each company keeps a separate draft until reload. Paste one Apple claim per line for this example. The middle two examples contain deliberate errors.
 
 ```text
 FY2024 revenue = $391.04bn
@@ -28,9 +28,13 @@ My [FinQA analysis](https://james8464.github.io/finqa-reliability/) found that t
 
 ## Scope and evidence
 
-[Apple Inc. FY2024 Form 10-K, SEC accession 0000320193-24-000123](https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm). The engine contains 31 manually transcribed reported values across 12 lines. Operations cover FY2022–24 (page 29). Balance sheets cover FY2023–24 (page 31). Figures are in millions of US dollars. Growth needs two adjacent years.
+[Apple Inc. FY2024 Form 10-K, SEC accession 0000320193-24-000123](https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm). [Microsoft FY2024 10-K](https://www.sec.gov/Archives/edgar/data/789019/000095017024087843/msft-20240630.htm) covers the income statement on page 56 and balance sheet on page 58. Microsoft has no aggregate operating expense fact here. With Microsoft selected, try `FY2024 net income = $72,361m` to see a prior-year match.
 
-This is a deterministic check of structured claims, including ones copied from AI output. It does not read arbitrary PDFs, call a model or verify an entire financial report. Unsupported prose, other issuers, currencies and missing years require review. The examples are constructed test cases. The tests measure software behaviour, not accuracy on real analyst reports.
+[ingest.py](ingest.py) imports 31 Apple and 28 Microsoft values from SEC Company Facts. Run `SEC_USER_AGENT="Project name contact@example.org" python3 ingest.py` with your own contact details. Alternatively pass a directory with 0000320193.json and 0000789019.json. It pins the filing accessions, selects annual or point-in-time USD facts, checks uniqueness and reconciles gross profit and the balance sheet before replacing the snapshot. Browser checks use only the committed snapshot.
+
+For Apple, Operations cover FY2022–24 (page 29). Balance sheets cover FY2023–24 (page 31). Figures are in millions of US dollars. Growth needs two adjacent years.
+
+This is a deterministic check of structured claims, including ones copied from AI output. It does not read arbitrary PDFs, call a model or verify an entire financial report. Unsupported prose, issuers outside these two, other currencies and missing years require review. The examples are constructed test cases. The tests measure software behaviour, not accuracy on real analyst reports.
 
 ## Run locally
 

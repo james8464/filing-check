@@ -53,3 +53,4 @@ summary.result span:first-child{margin-right:auto;white-space:pre-wrap}
 aside,footer{margin-top:32px;padding:20px 0;border-top:1px solid var(--line)}
 aside h2{color:var(--ink)}footer{margin-top:0}
 @media(max-width:820px){.grid{grid-template-columns:1fr;gap:22px}.panel{padding:16px}.kicker{margin-top:26px}.intro{font-size:16px}.result{gap:6px!important}#counts div{padding:8px;font-size:12px}textarea{font-size:16px}nav{font-size:17px}}
+select{font:inherit;color:var(--ink);border:1px solid var(--pine);background:white;border-radius:6px;padding:6px 12px;margin:0 0 18px 8px}

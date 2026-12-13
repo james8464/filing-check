@@ -1,20 +1,6 @@
-// Apple FY2024 Form 10-K. Amounts transcribed in USD millions.
-export const filing = 'https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm'
+import {reports} from './reports.mjs'
+export const filing = reports.Apple.filing
 export const periods = [2024, 2023, 2022]
-const data = {
-  'Total net sales': [391035, 383285, 394328],
-  'Total cost of sales': [210352, 214137, 223546],
-  'Gross margin': [180683, 169148, 170782],
-  'Total operating expenses': [57467, 54847, 51345],
-  'Operating income': [123216, 114301, 119437],
-  'Net income': [93736, 96995, 99803],
-  'Research and development': [31370, 29915, 26251],
-  'Total assets': [364980, 352583],
-  'Total liabilities': [308030, 290437],
-  'Total shareholders’ equity': [56950, 62146],
-  'Total current assets': [152987, 143566],
-  'Total current liabilities': [176392, 145308]
-}
 const aliases = {
   revenue:'Total net sales', sales:'Total net sales', 'net sales':'Total net sales',
   'gross profit':'Gross margin', 'operating expenses':'Total operating expenses',
@@ -25,14 +11,18 @@ const ratios = {'gross margin':'Gross margin','operating margin':'Operating inco
   'net margin':'Net income','r&d intensity':'Research and development'}
 const growth = {'revenue growth':'Total net sales','net income growth':'Net income',
   'operating income growth':'Operating income'}
-const amountFields = new Map(Object.keys(data).map(k=>[k.toLowerCase(),k]))
+const amountFields = new Map(Object.keys(reports.Apple.data).map(k=>[k.toLowerCase(),k]))
 export const metrics = [...new Set([...Object.keys(aliases),...amountFields.keys(),...Object.keys(ratios),...Object.keys(growth)])]
 const units = new Map([['billion',1000],['bn',1000],['b',1000],['million',1],['m',1],['mn',1],['%',1]])
-const syntax = /^(?:apple(?:['’]s)?\s+)?(?:fy\s*)?(20\d\d)\s+([a-z& ’]+?)\s*(?:=|:|\swas\s|\sis\s)\s*(\$|usd\s*)?([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,6})?)\s*(billion|million|bn|mn|m|b|%)\.?$/i
-export function check(input, strict=false) {
+const syntax = /^(?:(?:apple|microsoft)(?:['’]s)?\s+)?(?:fy\s*)?(20\d\d)\s+([a-z& ’]+?)\s*(?:=|:|\swas\s|\sis\s)\s*(\$|usd\s*)?([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,6})?)\s*(billion|million|bn|mn|m|b|%)\.?$/i
+export function check(input, strict=false, issuer='Apple') {
   const unknown = reason => ({input,status:'Unsupported',reason})
+  if (!Object.hasOwn(reports,issuer)) return unknown('Select a supported company.')
+  const {filing,data}=reports[issuer]
+  const named=input.trim().match(/^(apple|microsoft)\b/i)
+  if (named && named[1].toLowerCase()!==issuer.toLowerCase()) return unknown('The company in this claim differs from the selected filing.')
   const match = input.trim().match(syntax)
-  if (!match) return unknown('Use one Apple claim per line, e.g. FY2024 revenue = $391.04bn. Include units.')
+  if (!match) return unknown('Use one claim per line, e.g. FY2024 revenue = $391.04bn. Include units.')
   const [,yearText,label,currency,number,unitText] = match
   const year=Number(yearText), i=periods.indexOf(year)
   const metric=label.trim().toLowerCase().replace(/ +/g,' ')
@@ -43,7 +33,8 @@ export function check(input, strict=false) {
   const change=own(growth,metric), ratio=own(ratios,metric)
   const key=percent ? change || ratio : own(aliases,metric) || amountFields.get(metric)
   if (!key) return unknown('Unsupported metric or unit. See the supported claims list.')
-  const page=/assets|liabilities|equity/.test(key) ? 31 : 29
+  if (!Object.hasOwn(data,key)) return unknown('This aggregate is unavailable in this filing.')
+  const page=(issuer==='Apple' ? 29 : 56) + (/assets|liabilities|equity/.test(key) ? 2 : 0)
   const source=(name,index)=>({name,year:periods[index],amount:data[name][index],page})
   const evidence=[source(key,i)]
   if (evidence[0].amount===undefined) return unknown('This balance sheet only covers FY2023 and FY2024.')
@@ -74,11 +65,11 @@ export function check(input, strict=false) {
       hint='This figure matches FY'+year+' exactly in '+otherUnit+'. Check the unit.'
     }
   }
-  return {input,metric,year,hint,claimed:Number(clean),expected:numerator/denominator,
+  return {input,issuer,metric,year,hint,claimed:Number(clean),expected:numerator/denominator,
     unit:percent?'%':factor===1000?'USD bn':'USD m',formula,evidence,source:filing,
     difference:Number(delta)/Number(scale)/denominator, tolerance:strict?0:0.5/Number(scale),
     status:accepted?'Match':'Mismatch'}
 }
-export function review(text, strict=false) {
-  return text.split(/\r?\n/).filter(s=>s.trim()).map(s=>check(s,strict))
+export function review(text, strict=false, issuer='Apple') {
+  return text.split(/\r?\n/).filter(s=>s.trim()).map(s=>check(s,strict,issuer))
 }

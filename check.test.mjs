@@ -66,3 +66,21 @@ test('avoids unit hints for near misses, percentages and valid claims',()=>{
     assert.equal(check(claim).hint,undefined)
   }
 })
+
+test('Microsoft evidence, company guard and unsupported aggregate',()=>{
+  const ms=s=>check(s,true,'Microsoft')
+  assert.equal(ms('Microsoft FY2024 revenue = 245.122bn').status,'Match')
+  assert.equal(ms('Apple FY2024 revenue = 245.122bn').status,'Unsupported')
+  assert.equal(ms('FY2024 operating expenses = 61575m').status,'Unsupported')
+  assert.match(ms('FY2024 net income = 72361m').hint,/2023/)
+  assert.match(ms('FY2024 assets = 512.163m').hint,/USD bn/)
+  assert.equal(ms('FY2024 assets = 512163m').evidence[0].page,58)
+  assert.equal(ms('FY2024 revenue = 245122m').evidence[0].page,56)
+  assert.match(ms('FY2024 revenue = 245122m').source,/msft-20240630/)
+})
+test('selected company applies to every row, including growth operands',()=>{
+  const [income,growth]=review('FY2024 net income = 88136m\nFY2024 revenue growth = 15.7%',false,'Microsoft')
+  assert.equal(income.status,'Match')
+  assert.deepEqual(growth.evidence.map(row=>row.amount),[245122,211915])
+  assert.equal(growth.status,'Match')
+})
