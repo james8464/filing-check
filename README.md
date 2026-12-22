@@ -2,11 +2,11 @@
 
 [Try the live checker](https://james8464.github.io/filing-check/) · [Calculation engine](engine.mjs) · [Test cases](check.test.mjs) · [Related FinQA study](https://github.com/james8464/finqa-reliability)
 
-**A number can be accurate and still belong to the wrong year.** Apple reported $96,995 million in net income in FY2023. Paste that number into a FY2024 summary and this tool flags the discrepancy, identifies the matching year and points to page 29 of the original filing.
+Apple reported $96,995 million in net income for 2023. A summary that puts it in 2024 gets the amount exactly right and the year wrong. Filing Check finds the matching year and points you to page 29 of Apple's annual report.
 
 ## Try it
 
-Select Apple or Microsoft. Each company keeps a separate draft until reload. Paste one Apple claim per line for this example. The middle two examples contain deliberate errors.
+Select **Apple** and paste these four lines. The operating margin is wrong and the net income belongs to the previous year.
 
 ```text
 FY2024 revenue = $391.04bn
@@ -26,7 +26,7 @@ My [FinQA analysis](https://james8464.github.io/finqa-reliability/) found that t
 3. Compare integer cross-products with BigInt. The default allows half a unit in the last displayed decimal place, including ties. Exact mode requires equality. Display values use up to eight decimal places.
 4. For monetary mismatches, check for an exact match in a different fiscal year or in the other unit. Try `FY2024 revenue = $391.035m`. The figure matches in billions, so the checker suggests reviewing the unit and keeps the original claim flagged.
 
-## Scope and evidence
+## Filings and limitations
 
 [Apple Inc. FY2024 Form 10-K, SEC accession 0000320193-24-000123](https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm). [Microsoft FY2024 10-K](https://www.sec.gov/Archives/edgar/data/789019/000095017024087843/msft-20240630.htm) covers the income statement on page 56 and balance sheet on page 58. Microsoft has no aggregate operating expense fact here. With Microsoft selected, try `FY2024 net income = $72,361m` to see a prior-year match.
 
@@ -47,4 +47,4 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Open http://127.0.0.1:8000. Tests cover period mix-ups, rounding, input rejection, source references and financial statement identities.
 
-James Durup · Student project developed with OpenAI Codex assistance for implementation, tests and documentation. No affiliation with Apple or the SEC.
+James Durup · Student project developed with OpenAI Codex assistance for implementation, tests and documentation. No affiliation with Apple, Microsoft or the SEC.
