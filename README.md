@@ -2,7 +2,7 @@
 
 [Try the live checker](https://james8464.github.io/filing-check/) · [Compare Apple and Microsoft](https://james8464.github.io/filing-check/#compare) · [Calculation engine](engine.mjs) · [Test cases](check.test.mjs) · [Related FinQA study](https://github.com/james8464/finqa-reliability)
 
-Apple reported $96,995 million in net income for 2023. A summary that puts it in 2024 gets the amount exactly right and the year wrong. Filing Check finds the matching year and points you to page 29 of Apple's annual report.
+Apple reported $96,995 million in net income for 2023. A summary that puts it in 2024 gets the amount exactly right and the year wrong. Filing Check finds the matching year and points you to page 29 of Apple's annual report. [See the two columns side by side (PDF)](Filing-Check.pdf)
 
 ## Try it
 
