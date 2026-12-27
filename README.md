@@ -1,8 +1,28 @@
 # Filing Check
 
-[Try the live checker](https://james8464.github.io/filing-check/) · [Compare Apple and Microsoft](https://james8464.github.io/filing-check/#compare) · [Calculation engine](engine.mjs) · [Test cases](check.test.mjs) · [Related FinQA study](https://github.com/james8464/finqa-reliability)
+I built this to check figures against Apple’s and Microsoft’s annual reports. A number can appear on the right page and still be a year out. I wanted to see the original figures next to the ones I’d entered.
 
-Apple reported $96,995 million in net income for 2023. A summary that puts it in 2024 gets the amount exactly right and the year wrong. Filing Check finds the matching year and points you to page 29 of Apple's annual report. [See the two columns side by side (PDF)](Filing-Check.pdf)
+[Open Filing Check](https://james8464.github.io/filing-check/) · [Compare the statements](https://james8464.github.io/filing-check/#compare) · [Calculation code](engine.mjs) · [Tests](check.test.mjs) · [Related FinQA study](https://github.com/james8464/finqa-reliability)
+
+## A figure in the wrong column
+
+On page 29 of [Apple’s 2024 report](https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm), the net income row looks like this.
+
+| USD millions | 28 Sep 2024 | 30 Sep 2023 | 24 Sep 2022 |
+| --- | ---: | ---: | ---: |
+| Net income | 93,736 | 96,995 | 99,803 |
+
+I tried the same amount twice and changed the year. These are the results from the [test file](examples/apple.txt).
+
+| Input | Filing | Result |
+| --- | ---: | --- |
+| `FY2024 net income = $96,995m` | $93,736m | Mismatch |
+| `FY2023 net income = $96,995m` | $96,995m | Match |
+| `FY2024 net income = $93,736m` | $93,736m | Match |
+
+The first entry is $3,259m out. The checker suggests looking at 2023. It leaves the edit to me because I might have meant 2024 and copied the wrong amount.
+
+I also checked why `$391.04bn` passes for revenue and `$391.040bn` fails. [My working (PDF)](Filing-Check.pdf) · [Full output](examples/apple.json)
 
 ## Try it
 
@@ -15,11 +35,11 @@ FY2024 net income = $96,995m
 FY2023 revenue growth = -2.8%
 ```
 
-Open a result to inspect the operands, year, unit, formula and source page. Toggle exact matching to see whether rounding drives a result. Filter by **Changed by rounding** to isolate those lines. **Edit line** selects the original claim. Both CSV and JSON include every result, even with a filter on. Inputs stay in the browser and disappear on reload unless you export them.
+Open a row to see the figures, calculation and source page. Toggle exact matching to see whether rounding drives a result. Filter by **Changed by rounding** to isolate those lines. **Edit line** selects the original claim. Both CSV and JSON include every result, even with a filter on. Inputs stay in the browser and disappear on reload unless you export them.
 
 ## Compare the two filings
 
-I wanted to be able to check a ratio without having to take the calculator’s word for it. Open [Compare figures](https://james8464.github.io/filing-check/#compare) and choose **Current ratio**. Microsoft reported $159,734m in current assets and $125,286m in current liabilities. Divide the two and you get 1.27495 to five decimal places. Rounding straight to two decimal places gives **1.27x**. Rounding to three first gives 1.275, which can make it look like **1.28x**.
+Open [Compare statements](https://james8464.github.io/filing-check/#compare) and choose **Current ratio**. Microsoft reported $159,734m in current assets and $125,286m in current liabilities. Divide the two and you get 1.27495 to five decimal places. Rounding straight to two decimal places gives **1.27x**. Rounding to three first gives 1.275, which can make it look like **1.28x**.
 
 Select **Add Microsoft claim** to try it in the checker. Each company has its own draft. The shared draft needs a name on every line, so a missing name can’t silently change which filing gets checked.
 
@@ -42,7 +62,7 @@ My [FinQA analysis](https://james8464.github.io/finqa-reliability/) found that t
 
 For Apple, Operations cover FY2022–24 (page 29). Balance sheets cover FY2023–24 (page 31). Figures are in millions of US dollars. Growth needs two adjacent years.
 
-This is a deterministic check of structured claims, including ones copied from AI output. It does not read arbitrary PDFs, call a model or verify an entire financial report. Unsupported prose, issuers outside these two, other currencies and missing years require review. The examples are constructed test cases. I use these cases to test the code. I haven’t measured accuracy on real analyst reports.
+This is a deterministic check of structured claims, including ones copied from AI output. It does not read arbitrary PDFs, call a model or verify an entire financial report. Unsupported prose, issuers outside these two, other currencies and missing years require review. I wrote the examples to test the code. I haven’t measured accuracy on real analyst reports.
 
 ## Check a text file
 

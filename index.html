@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#132e35" />
+    <meta name="theme-color" content="#ffffff" />
     <title>Filing Check · James Durup</title>
     <meta
       name="description"
@@ -14,40 +14,34 @@
   <body>
     <header>
       <nav aria-label="Filing Check">
-        <strong><span aria-hidden="true">✓</span> Filing Check</strong>
+        <h1>Filing Check</h1>
         <div class="views">
-          <a href="#check">Check claims</a><a href="#compare">Compare figures</a>
+          <a href="#check">Check figures</a>
+          <a href="#compare">Compare statements</a>
         </div>
-        <a href="https://github.com/james8464/filing-check">View source ↗</a>
+        <a href="https://github.com/james8464/filing-check">GitHub</a>
       </nav>
     </header>
     <main>
       <noscript>Turn on JavaScript to run this checker locally in your browser.</noscript>
-      <div class="kicker">FORM 10-K &nbsp; / &nbsp; FY 2024</div>
       <div id="checker">
-        <h1>Check figures against a 10-K</h1>
-        <p class="intro">
-          Paste a claim per line. Open a result to check the numbers, the calculation and the page
-          they came from.
-        </p>
         <div class="grid">
-          <section class="panel">
+          <section class="entry" aria-labelledby="inputTitle">
             <div class="row">
-              <label for="issuer">Company</label>
-              <select id="issuer">
-                <option>Apple</option>
-                <option>Microsoft</option>
-                <option value="Both">Both companies</option>
-              </select>
+              <h2 id="inputTitle"><label for="claims">Figures</label></h2>
+              <label class="picker"
+                >Company
+                <select id="issuer">
+                  <option>Apple</option>
+                  <option>Microsoft</option>
+                  <option value="Both">Both companies</option>
+                </select>
+              </label>
             </div>
-            <div class="row">
-              <label for="claims">Claims</label>
-              <button id="reset" class="link">Load example</button>
-            </div>
-            <p class="hint" id="guidance">Include the fiscal year, metric and unit.</p>
+            <p class="hint" id="guidance"></p>
             <textarea
               id="claims"
-              rows="7"
+              rows="8"
               maxlength="16000"
               spellcheck="false"
               aria-describedby="guidance formats"
@@ -57,91 +51,107 @@ FY2024 operating margin = 35%
 FY2024 net income = $96,995m
 FY2023 revenue growth = -2.8%
 FY2024 total assets = $364,980m</textarea>
-            <details id="formats">
-              <summary>Supported claims and units</summary>
+            <div class="row compact">
+              <button id="reset" class="link">Load example</button>
+              <button id="help" class="link" aria-expanded="false" aria-controls="formats">
+                Supported formats
+              </button>
+            </div>
+            <div id="formats" hidden>
               <p>
-                Use FY2022, FY2023 or FY2024. For both companies, start every line with Apple or
+                Use FY2022, FY2023 or FY2024. For both companies, start each line with Apple or
                 Microsoft. Use a minus sign for declines.
               </p>
               <p>
-                <b>Amounts</b> · Use USD millions (m) or billions (bn) for revenue, cost of sales,
-                gross profit, operating expenses, operating income, net income, R&amp;D, assets,
-                liabilities, equity, total current assets, total current liabilities and working
-                capital.
+                <b>USD millions (m) or billions (bn)</b><br />Revenue, cost of sales, gross profit,
+                operating expenses, operating income, net income, R&amp;D, assets, liabilities,
+                equity, total current assets, total current liabilities and working capital.
               </p>
               <p>
-                <b>Percentages</b> · Use % for gross margin, operating margin, net margin, R&amp;D
-                intensity and growth in revenue, net income, operating income, R&amp;D or gross
-                profit. Use x for current ratio.
+                <b>Percentages (%)</b><br />Gross margin, operating margin, net margin, R&amp;D
+                intensity, and growth in revenue, net income, operating income, R&amp;D or gross
+                profit.
               </p>
+              <p>Use x for current ratio. Gross margin accepts a dollar amount or a percentage.</p>
               <p>
                 Growth and balance sheets cover FY2023 and FY2024. Microsoft has no aggregate
-                operating expenses line here. Gross margin accepts a dollar amount or a percentage.
+                operating expenses line here.
               </p>
               <p>
-                Try <code>FY2024 revenue = $391.035m</code> for Apple to see a unit mismatch. You
-                can also <a href="#compare">pick a figure from the statements</a>.
+                For Apple, try <code>FY2024 revenue = $391.035m</code> to see a unit error. You can
+                also <a href="#compare">pick a figure from the statements</a>.
               </p>
-            </details>
-            <fieldset>
-              <legend>Comparison rule</legend>
-              <div class="seg">
-                <input id="round" type="radio" name="mode" checked /><label for="round"
-                  >Allow rounding</label
-                >
-                <input id="exact" type="radio" name="mode" /><label for="exact">Exact only</label>
-              </div>
+            </div>
+            <fieldset aria-describedby="rule">
+              <legend>Matching</legend>
+              <label><input id="round" type="radio" name="mode" checked /> Allow rounding</label>
+              <label><input id="exact" type="radio" name="mode" /> Exact only</label>
             </fieldset>
             <p class="hint" id="rule"></p>
-            <div class="exports">
-              <button id="export">Export JSON ↓</button>
-              <button id="csv" class="outline">Export CSV ↓</button>
-            </div>
-            <p class="hint">
-              Exports include all lines with claims. Your inputs stay in this browser.
-            </p>
           </section>
-          <section aria-labelledby="review">
+          <section class="review" aria-labelledby="review">
             <div class="row">
-              <h2 id="review">Review</h2>
-              <span id="lineCount" class="hint"></span>
+              <h2 id="review">Results</h2>
+              <label class="picker"
+                >Show
+                <select id="filter">
+                  <option value="all">All results</option>
+                  <option value="issues">Needs review</option>
+                  <option value="rounding">Changed by rounding</option>
+                  <option value="Match">Matches</option>
+                  <option value="Mismatch">Mismatches</option>
+                  <option value="Unsupported">Unsupported</option>
+                </select>
+              </label>
             </div>
             <div id="counts" aria-live="polite"></div>
-            <div class="filters row">
-              <label for="filter">Show</label>
-              <select id="filter">
-                <option value="all">All results</option>
-                <option value="issues">Needs review</option>
-                <option value="rounding">Changed by rounding</option>
-                <option value="Match">Matches</option>
-                <option value="Mismatch">Mismatches</option>
-                <option value="Unsupported">Unsupported</option>
-              </select>
-            </div>
-            <div id="results"></div>
+            <table id="results" aria-label="Claims and filing figures">
+              <thead>
+                <tr>
+                  <th scope="col">Line</th>
+                  <th scope="col">Metric</th>
+                  <th scope="col">Entered</th>
+                  <th scope="col">10-K</th>
+                  <th scope="col">Result</th>
+                </tr>
+              </thead>
+            </table>
+            <p id="empty" class="hint" hidden></p>
             <button class="link" id="more" hidden>Show next 50</button>
+            <div class="row download">
+              <span id="lineCount" class="hint"></span>
+              <div>
+                Export all
+                <button id="csv">CSV</button>
+                <button id="export">JSON</button>
+              </div>
+            </div>
+            <p class="hint" id="exampleNote"></p>
           </section>
         </div>
       </div>
       <div id="explorer" hidden>
-        <h1>Compare the statements</h1>
-        <p class="intro">
-          Choose a row to trace each figure back to its filing. Fiscal years end in September for
-          Apple and June for Microsoft.
-        </p>
-        <div class="controls">
-          <label for="year">Fiscal year</label>
-          <select id="year">
-            <option>2024</option>
-            <option>2023</option>
-            <option>2022</option>
-          </select>
-          <label for="money">USD</label>
-          <select id="money">
-            <option value="m">Millions</option>
-            <option value="bn">Billions</option>
-          </select>
+        <div class="row controls">
+          <h2>Statements</h2>
+          <label class="picker"
+            >Fiscal year
+            <select id="year">
+              <option>2024</option>
+              <option>2023</option>
+              <option>2022</option>
+            </select> </label
+          ><label class="picker"
+            >USD
+            <select id="money">
+              <option value="m">Millions</option>
+              <option value="bn">Billions</option>
+            </select>
+          </label>
         </div>
+        <p class="hint">
+          Choose a metric to see the calculation. Apple’s fiscal year ends in September and
+          Microsoft’s in June.
+        </p>
         <div class="grid comparison">
           <section aria-label="Financial statement figures">
             <table>
@@ -158,37 +168,35 @@ FY2024 total assets = $364,980m</textarea>
               <tbody id="figures"></tbody>
             </table>
           </section>
-          <section class="panel trace" id="trace" tabindex="-1" aria-labelledby="focusTitle">
+          <section class="trace" id="trace" tabindex="-1" aria-labelledby="focusTitle">
             <h2 id="focusTitle"></h2>
             <div id="trend"></div>
             <div id="operands"></div>
             <p class="hint">
-              Adding a figure appends it to the two-company draft. Money uses exact millions. Ratios
-              use six decimal places.
+              Added figures go into the two-company draft. Amounts use exact millions and ratios use
+              six decimal places.
             </p>
             <p role="status" id="notice"></p>
-            <a href="#check">Back to claims ↑</a>
+            <a href="#check">Back to figures</a>
           </section>
         </div>
       </div>
-      <aside>
-        <h2>Where the figures come from</h2>
+      <aside aria-label="Sources and scope">
         <p>
-          These 59 figures come from SEC Company Facts.
-          <a id="apple">Apple’s 2024 Form 10-K ↗</a> covers operations on page 29 and balance sheets
-          on page 31. <a id="microsoft">Microsoft’s 2024 Form 10-K ↗</a> covers the same statements
-          on pages 56 and 58. Source amounts are in USD millions. Ratios use the reported figures
-          before rounding.
+          From SEC Company Facts and the FY2024 filings. <a id="apple">Apple, pp. 29 and 31</a> and
+          <a id="microsoft">Microsoft, pp. 56 and 58</a>.
         </p>
         <p>
-          This prototype checks arithmetic and selected figures. A match does not validate the
-          surrounding interpretation or provide audit assurance. The examples include deliberately
-          incorrect claims.
+          These checks use 59 reported figures in USD millions. Ratios use the unrounded amounts. A
+          match only checks the figure and its arithmetic.
         </p>
       </aside>
       <footer>
-        Built by <a href="https://github.com/james8464">James Durup</a> ·
-        <a href="https://james8464.github.io/finqa-reliability/">Read the FinQA study ↗</a>
+        <span>Checks run in this browser. Drafts clear on reload.</span>
+        <span
+          ><a href="https://github.com/james8464">James Durup</a> ·
+          <a href="https://james8464.github.io/finqa-reliability/">FinQA study</a></span
+        >
       </footer>
     </main>
     <script type="module" src="app.mjs"></script>

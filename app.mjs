@@ -33,16 +33,31 @@ for (const company of companies) byId(company.toLowerCase()).href = reports[comp
 function evidence(result) {
   const block = el('div', '', 'evidence')
   const { issuer, source, formula, expected, unit } = result
-  block.append(el('code', formula + ' = ' + format(expected) + ' ' + unit))
+  const calculation = el('code', formula + ' = ' + format(expected) + ' ' + unit)
   for (const row of result.evidence) {
     const line = el('div', '', 'operand')
     line.append(
-      el('span', 'FY' + row.year + ' · ' + row.name),
+      el('span', 'FY' + row.year + '  ' + row.name),
       el('b', '$' + format(row.amount) + 'm'),
     )
     block.append(line)
   }
-  const link = el('a', issuer + ' 10-K · p. ' + result.evidence[0].page + ' ↗')
+  // Show the neighbouring year when it explains a reported amount.
+  const yearMatch = result.hint?.match(/matches FY(\d{4})/)
+  if (yearMatch) {
+    const other = calculate(issuer, Number(yearMatch[1]), result.metric, 'm')
+    if (!other.reason) {
+      const fact = other.evidence[0]
+      const line = el('div', '', 'operand prior')
+      line.append(
+        el('span', 'FY' + fact.year + '  ' + fact.name),
+        el('b', '$' + format(fact.amount) + 'm'),
+      )
+      block.append(line)
+    }
+  }
+  if (result.evidence.length > 1 || result.denominator !== 1) block.append(calculation)
+  const link = el('a', issuer + ' 10-K, p. ' + result.evidence[0].page)
   link.href = source
   link.target = '_blank'
   link.rel = 'noopener noreferrer'
@@ -62,24 +77,65 @@ function edit(result) {
   claims.focus()
   claims.setSelectionRange(start, start + result.input.length)
 }
-function cardFor(r, open) {
-  const card = el('details', '', 'card')
-  card.open = open
-  const title = el('summary', '', 'result')
+function formattedFigure(r, claimed) {
+  if (r.reason) return ''
+  const value = claimed ? r.claimed : r.expected
+  const decimal = r.input.trim().match(/(\d+)\.(\d+)\s*(?:billion|million|bn|mn|m|b|%|x|×)\.?$/i)
+  const precision = decimal?.[2].length || 0
+  const currency = r.unit.startsWith('USD')
+  const places = claimed ? precision : currency ? 3 : Math.max(3, precision + 1)
+  const amount = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: claimed ? precision : 0,
+    maximumFractionDigits: places,
+  }).format(value)
+  return currency ? '$' + amount + r.unit.slice(4) : amount + r.unit
+}
+
+function resultRows(r, open) {
+  const group = el('tbody', '', 'claim')
+  const row = group.insertRow()
+  const detail = group.insertRow()
+  const body = detail.insertCell()
+  body.colSpan = 5
+  body.id = 'line-' + r.line
+  body.className = 'body'
   const rounded = r.withinRounding && !r.exact
-  const verdict = rounded && r.status === 'Match' ? 'Rounded match' : r.status
-  title.append(el('span', r.input), el('span', verdict, 'tag ' + r.status))
-  const body = el('div', '', 'body')
+  const verdict = rounded && r.status === 'Match' ? 'Rounded' : r.status
+  const toggle = el('button', String(r.line), 'toggle')
+  toggle.setAttribute('aria-controls', body.id)
+  toggle.setAttribute('aria-label', 'Details for line ' + r.line + ', ' + r.input)
+  function expand(show) {
+    toggle.setAttribute('aria-expanded', String(show))
+    detail.hidden = !show
+    row.classList.toggle('expanded', show)
+  }
+  row.onclick = () => expand(detail.hidden)
+  expand(open)
+  row.insertCell().append(toggle)
+  const metric = el('th', '')
+  metric.scope = 'row'
+  if (r.reason) {
+    metric.colSpan = 3
+    metric.textContent = r.input
+  } else {
+    const name = r.metric.replace(/^./, (c) => c.toUpperCase()).replace(/r&d/i, 'R&D')
+    const period = (issuer === 'Both' ? r.issuer + ' ' : '') + 'FY' + r.year
+    metric.append(el('span', name), el('small', period))
+  }
+  row.append(metric)
+  if (!r.reason) {
+    row.insertCell().textContent = formattedFigure(r, true)
+    const expected = row.insertCell()
+    expected.textContent = formattedFigure(r, false)
+    expected.title = format(r.expected) + ' ' + r.unit
+  }
+  const status = row.insertCell()
+  status.className = r.status
+  status.textContent = verdict
   if (r.reason) body.append(el('p', r.reason))
   else {
     const unit = r.unit === '%' ? 'percentage points' : r.unit
-    body.append(
-      el('strong', format(r.expected) + ' ' + r.unit + ' expected'),
-      el(
-        'p',
-        'Difference ' + format(r.difference) + ' ' + unit + ' · tolerance ±' + format(r.tolerance),
-      ),
-    )
+    if (r.hint) body.append(el('p', r.hint, 'note'))
     if (rounded)
       body.append(
         el(
@@ -90,12 +146,27 @@ function cardFor(r, open) {
           'note',
         ),
       )
-    if (r.hint) body.append(el('p', r.hint, 'note'))
     body.append(evidence(r))
+    const difference = el('p', '', 'difference')
+    difference.append(
+      el(
+        'span',
+        'Difference ' +
+          (r.unit.startsWith('USD')
+            ? '$' + format(r.difference) + unit.slice(4)
+            : format(r.difference) + ' ' + unit),
+      ),
+      el('span', 'Tolerance ±' + format(r.tolerance) + ' ' + unit),
+    )
+    body.append(difference)
   }
-  body.append(action('Edit line ' + r.line, () => edit(r)))
-  card.append(title, body)
-  return card
+  const controls = el('div', '', 'row edit')
+  controls.append(
+    el('code', r.input),
+    action('Edit line ' + r.line, () => edit(r)),
+  )
+  body.append(controls)
+  return group
 }
 
 function visible(r) {
@@ -104,27 +175,22 @@ function visible(r) {
   if (filter.value === 'rounding') return r.withinRounding && !r.exact
   return filter.value === r.status
 }
-function renderCards() {
-  const results = report.results.filter(visible)
+function renderResults() {
+  const rows = report.results.filter(visible)
   const area = byId('results')
-  const first = results.find((r) => r.status === 'Mismatch') || results[0]
-  const max = Math.min(limit, results.length)
-  byId('lineCount').textContent = 'Showing ' + max + ' of ' + report.summary.total
-  byId('more').hidden = max === results.length
-  if (!results.length) {
-    area.replaceChildren(
-      el(
-        'p',
-        report.results.length
-          ? 'No claims match this filter.'
-          : 'Enter a claim or load the example to get started.',
-      ),
-    )
-    return
-  }
-  const items = results.slice(0, max).map((r) => cardFor(r, r === first))
-  area.replaceChildren(...items)
+  const max = Math.min(limit, rows.length)
+  const page = rows.slice(0, max)
+  const first = page.find((r) => r.hint) || page.find((r) => r.status === 'Mismatch') || page[0]
+  byId('lineCount').textContent = max + ' of ' + report.summary.total + ' shown'
+  byId('more').hidden = max === rows.length
+  const empty = byId('empty')
+  empty.hidden = rows.length > 0
+  empty.textContent = report.results.length
+    ? 'No figures match this filter.'
+    : 'Enter a figure or load an example.'
+  area.replaceChildren(area.tHead, ...page.map((r) => resultRows(r, r === first)))
 }
+
 function render() {
   const strict = byId('exact').checked
   drafts[issuer] = claims.value
@@ -132,25 +198,25 @@ function render() {
   byId('guidance').textContent =
     issuer === 'Both'
       ? 'Start each line with Apple or Microsoft, then the year, metric and unit.'
-      : 'Include the fiscal year, metric and unit.'
+      : 'One per line, with a fiscal year, metric and unit.'
   byId('rule').textContent = strict
-    ? 'Exact matches only. Even a correctly rounded figure can fail.'
-    : 'Each claim allows half a unit in its last decimal place, including ties. So 35% allows ±0.5 percentage points.'
+    ? 'A rounded figure can fail even if it’s correct to the nearest million.'
+    : 'Half a unit in the last place counts as a match. For 35%, that’s 34.5% to 35.5%, including both ends.'
   const { matches, mismatches, unsupported, total } = report.summary
   byId('export').disabled = byId('csv').disabled = !total
-  byId('counts').replaceChildren(
-    ...[
-      ['Match', matches],
-      ['Mismatch', mismatches],
-      ['Unsupported', unsupported],
-    ].map(([label, count]) => {
-      const item = el('div', label, label)
-      item.prepend(el('b', count))
-      return item
-    }),
-  )
+  byId('counts').textContent =
+    matches +
+    (matches === 1 ? ' match, ' : ' matches, ') +
+    mismatches +
+    (mismatches === 1 ? ' mismatch, ' : ' mismatches, ') +
+    unsupported +
+    ' unsupported'
+  byId('exampleNote').textContent =
+    claims.value === sample[issuer]
+      ? 'I’ve included a couple of mistakes in this example. Open a row to see the working.'
+      : ''
   limit = 50
-  renderCards()
+  renderResults()
 }
 function selectCompany(next) {
   drafts[issuer] = claims.value
@@ -164,13 +230,18 @@ claims.oninput = render
 byId('round').onchange = byId('exact').onchange = render
 filter.onchange = () => {
   limit = 50
-  renderCards()
+  renderResults()
 }
 byId('more').onclick = () => {
   const index = limit
   limit += 50
-  renderCards()
-  byId('results').children[index]?.querySelector('summary').focus()
+  renderResults()
+  byId('results').tBodies[index]?.querySelector('button').focus()
+}
+byId('help').onclick = () => {
+  const formats = byId('formats')
+  formats.hidden = !formats.hidden
+  byId('help').setAttribute('aria-expanded', String(!formats.hidden))
 }
 byId('reset').onclick = () => {
   claims.value = sample[issuer]
@@ -222,7 +293,7 @@ function appendClaim(result) {
 function renderTrace() {
   byId('notice').textContent = ''
   const unit = currentUnit(selected)
-  byId('focusTitle').textContent = selected + (['m', 'bn'].includes(unit) ? ' · USD ' + unit : '')
+  byId('focusTitle').textContent = selected + (['m', 'bn'].includes(unit) ? ' in USD ' + unit : '')
   const series = [...periods]
     .reverse()
     .map((y) => companies.map((c) => calculate(c, y, selected, unit)))
@@ -252,7 +323,7 @@ function renderTrace() {
   for (const company of companies) {
     const r = calculate(company, Number(year.value), selected, unit)
     const section = el('div', '', 'detail')
-    section.append(el('h3', company + ' · FY' + year.value))
+    section.append(el('h3', company + ', FY' + year.value))
     if (r.reason) section.append(el('p', r.reason))
     else
       section.append(

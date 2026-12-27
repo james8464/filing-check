@@ -227,3 +227,18 @@ test('CLI exit codes distinguish a clean batch, review and bad invocation', () =
   assert.equal(run(['Both'], '\n').status, 2)
   assert.equal(run(['--invalid']).status, 2)
 })
+
+test('the five examples in the Apple note reproduce the published output', () => {
+  const readExample = (ext) =>
+    readFileSync(new URL('./examples/apple.' + ext, import.meta.url), 'utf8')
+  const result = audit(readExample('txt'), false, 'Apple')
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), JSON.parse(readExample('json')))
+  const [wrongYear, previous, current, rounded, extraZero] = result.results
+  assert.equal(wrongYear.difference, 3259)
+  assert.equal(wrongYear.claimed, previous.expected)
+  assert.equal(wrongYear.expected, current.claimed)
+  assert.equal(rounded.status, 'Match')
+  assert.equal(extraZero.status, 'Mismatch')
+  assert.equal(rounded.difference, extraZero.difference)
+  assert.equal(rounded.tolerance, 10 * extraZero.tolerance)
+})
