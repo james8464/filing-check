@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { check, review } from './engine.mjs'
+import { spawnSync } from 'node:child_process'
+import { audit, csv, toClaim } from './audit.mjs'
+import { reports } from './reports.mjs'
+import { check, review, calculate, companies, groups, periods } from './engine.mjs'
 
 const examples = readFileSync(new URL('./index.html', import.meta.url), 'utf8').match(
   /<textarea[^>]*>([^<]+)<\/textarea>/,
@@ -112,4 +115,115 @@ test('selected company applies to every row, including growth operands', () => {
     [245122, 211915],
   )
   assert.equal(growth.status, 'Match')
+})
+
+const pair = readFileSync(new URL('./examples/comparison.txt', import.meta.url), 'utf8')
+test('a mixed batch keeps the original line numbers, even after blank lines', () => {
+  const report = audit(pair, false, 'Both')
+  assert.deepEqual(report.summary, {
+    total: 4,
+    matches: 4,
+    mismatches: 0,
+    unsupported: 0,
+    roundingSensitive: 2,
+  })
+  assert.deepEqual(
+    report.results.map((r) => r.line),
+    [1, 2, 4, 5],
+  )
+  assert.deepEqual(
+    report.results.map((r) => r.evidence[0].page),
+    [31, 58, 31, 58],
+  )
+  assert.equal(audit(pair, true, 'Both').summary.matches, 2)
+})
+test('mixed claims need an explicit company on every line', () => {
+  const result = review(
+    'Microsoft’s FY2024 revenue was 245122m\nFY2024 revenue = 391035m',
+    true,
+    'Both',
+  )
+  assert.equal(result[0].status, 'Match')
+  assert.equal(result[1].status, 'Unsupported')
+  assert.match(result[1].reason, /Start each line/)
+  assert.equal(check('Microsoft’s FY2024 revenue was 245122m').status, 'Unsupported')
+})
+test('exact matches in the other filing are flagged, never silently substituted', () => {
+  const result = check('FY2024 revenue = $245.122bn')
+  assert.match(result.hint, /Microsoft/)
+  assert.equal(result.status, 'Mismatch')
+  assert.equal(result.issuer, 'Apple')
+  assert.equal(check('FY2024 revenue = $245.12bn').hint, undefined)
+})
+test('working capital is a signed difference, current ratio uses the same facts', () => {
+  const wc = check('FY2024 working capital = -23.405bn', true)
+  assert.equal(wc.status, 'Match')
+  assert.equal(wc.numerator, -23405)
+  const ratio = check('FY2024 current ratio = 0.87×')
+  assert.equal(ratio.status, 'Match')
+  assert.equal(ratio.expected, 152987 / 176392)
+  assert.deepEqual(ratio.evidence, wc.evidence)
+  for (const value of ['$0.87x', '87%', '0.87m', '0.87']) {
+    assert.equal(check('FY2024 current ratio = ' + value).status, 'Unsupported')
+  }
+})
+test('growth uses the previous year as its denominator', () => {
+  assert.equal(check('FY2024 R&D growth = +4.86%').status, 'Match')
+  assert.equal(
+    check('FY2023 gross profit growth = -1%').expected,
+    ((169148 - 170782) * 100) / 170782,
+  )
+  assert.equal(check('FY2022 gross profit growth = -1%').status, 'Unsupported')
+})
+test('every available comparison can be checked and traced to a reported fact', () => {
+  const facts = new Set()
+  let supported = 0
+  for (const company of companies)
+    for (const year of periods)
+      for (const label of Object.values(groups).flat()) {
+        const figure = calculate(company, year, label)
+        if (figure.reason) continue
+        supported++
+        for (const fact of figure.evidence) {
+          facts.add([company, fact.year, fact.concept].join('|'))
+          assert.ok(fact.concept)
+          assert.equal(fact.amount, reports[company].data[fact.name][periods.indexOf(fact.year)])
+        }
+        const result = check(toClaim(figure), false, 'Both')
+        assert.equal(result.status, 'Match', toClaim(figure))
+        assert.deepEqual(result.evidence, figure.evidence)
+        if (figure.unit === 'USD m') {
+          const bn = calculate(company, year, label, 'bn')
+          assert.equal(toClaim(bn), toClaim(figure))
+          assert.equal(result.exact, true)
+        }
+      }
+  assert.equal(facts.size, 59)
+  assert.equal(supported, 111)
+})
+test('CSV quotes claims, prefixes formula-like input and keeps raw evidence numeric', () => {
+  const input = '  =X("a","b")\nFY2024 working capital = -23405m'
+  const report = audit(input)
+  const rows = csv(report).trimEnd().split('\r\n')
+  assert.equal(rows.length, 3)
+  assert.ok(rows[1].includes(`"'  =X(""a"",""b"")"`))
+  assert.ok(rows[2].includes(',-23405,-23405,'))
+  assert.match(rows[2], /AssetsCurrent/)
+  assert.equal(JSON.parse(JSON.stringify(report)).results[0].input, input.split('\n')[0])
+})
+test('CLI exit codes distinguish a clean batch, review and bad invocation', () => {
+  const run = (args, input = pair) =>
+    spawnSync(process.execPath, ['cli.mjs', ...args], {
+      input,
+      encoding: 'utf8',
+      cwd: new URL('.', import.meta.url),
+    })
+  const clean = run(['Both'])
+  assert.equal(clean.status, 0)
+  assert.deepEqual(JSON.parse(clean.stdout), JSON.parse(JSON.stringify(audit(pair, false, 'Both'))))
+  const flagged = run(['--csv', 'Both', '--exact'])
+  assert.equal(flagged.status, 1)
+  assert.equal(flagged.stdout, csv(audit(pair, true, 'Both')))
+  assert.equal(run(['Both'], '\n').status, 2)
+  assert.equal(run(['--invalid']).status, 2)
 })

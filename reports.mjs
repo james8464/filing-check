@@ -115,3 +115,17 @@ export const reports = {
     }
   }
 }
+export const concepts = {
+  "Total net sales": "RevenueFromContractWithCustomerExcludingAssessedTax",
+  "Total cost of sales": "CostOfGoodsAndServicesSold",
+  "Gross margin": "GrossProfit",
+  "Total operating expenses": "OperatingExpenses",
+  "Operating income": "OperatingIncomeLoss",
+  "Net income": "NetIncomeLoss",
+  "Research and development": "ResearchAndDevelopmentExpense",
+  "Total assets": "Assets",
+  "Total liabilities": "Liabilities",
+  "Total shareholders’ equity": "StockholdersEquity",
+  "Total current assets": "AssetsCurrent",
+  "Total current liabilities": "LiabilitiesCurrent"
+}

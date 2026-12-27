@@ -57,6 +57,10 @@ def extract(company, payload):
     for i in range(3):
         if data['Total net sales'][i]-data['Total cost of sales'][i] != data['Gross margin'][i]:
             raise ValueError('Gross profit mismatch')
+        if 'Total operating expenses' in data and (
+            data['Gross margin'][i] - data['Total operating expenses'][i] != data['Operating income'][i]
+        ):
+            raise ValueError('Operating income mismatch')
         if i < 2 and data['Total assets'][i] != data['Total liabilities'][i]+data['Total shareholders’ equity'][i]:
             raise ValueError('Balance sheet mismatch')
     url = f'https://www.sec.gov/Archives/edgar/data/{int(cik)}/{accession.replace("-", "")}/{document}'
@@ -74,4 +78,6 @@ if __name__ == '__main__':
                 raw = response.read()
         output[name] = extract(name, json.loads(raw))
     Path(__file__).with_name('reports.mjs').write_text(
-        'export const reports = '+json.dumps(output, indent=2, ensure_ascii=False)+'\n')
+        'export const reports = ' + json.dumps(output, indent=2, ensure_ascii=False)
+        + '\nexport const concepts = ' + json.dumps(concepts, indent=2, ensure_ascii=False)
+        + '\n', encoding='utf-8')
