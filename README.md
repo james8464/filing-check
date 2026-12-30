@@ -1,6 +1,10 @@
 # Filing Check
 
-I built this to check figures against Apple’s and Microsoft’s annual reports. A number can appear on the right page and still be a year out. I wanted to see the original figures next to the ones I’d entered.
+Apple reported net income of **$96,995 million**. You can find that exact number in its 2024 annual report. So why does Filing Check flag it when you enter it for 2024?
+
+It’s the figure for 2023. Both years are on the same line, one column apart.
+
+I built Filing Check to catch mistakes like this when copying figures from Apple’s and Microsoft’s annual reports. It shows the original row alongside your entry so you can decide whether to change the amount, year or units.
 
 [Open Filing Check](https://james8464.github.io/filing-check/) · [Compare the statements](https://james8464.github.io/filing-check/#compare) · [Calculation code](engine.mjs) · [Tests](check.test.mjs) · [Related FinQA study](https://github.com/james8464/finqa-reliability)
 
@@ -12,7 +16,7 @@ On page 29 of [Apple’s 2024 report](https://www.sec.gov/Archives/edgar/data/32
 | --- | ---: | ---: | ---: |
 | Net income | 93,736 | 96,995 | 99,803 |
 
-I tried the same amount twice and changed the year. These are the results from the [test file](examples/apple.txt).
+Here’s what happens when you change just the year, then just the amount in the [sample entries](examples/apple.txt).
 
 | Input | Filing | Result |
 | --- | ---: | --- |
