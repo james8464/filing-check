@@ -242,3 +242,61 @@ test('the five examples in the Apple note reproduce the published output', () =>
   assert.equal(rounded.difference, extraZero.difference)
   assert.equal(rounded.tolerance, 10 * extraZero.tolerance)
 })
+
+import { sheetAudit } from './sheet.mjs'
+
+test('spreadsheet example reproduces both errors and retains original cell addresses', () => {
+  const text = readFileSync(new URL('./examples/apple.tsv', import.meta.url), 'utf8')
+  const r = sheetAudit(text)
+  assert.equal(r.summary.matches, 6)
+  assert.deepEqual(
+    r.results.filter((c) => c.status === 'Mismatch').map((c) => c.cell),
+    ['B3', 'B4'],
+  )
+  assert.match(r.results[2].hint, /FY2023/)
+  assert.equal(r.results[2].raw, '96,995')
+  assert.match(csv(r), /"B3","96,995"/)
+})
+test('spreadsheet checks preserve precision, accounting negatives and explicit units', () => {
+  const input =
+    'Metric\t2024\r\nRevenue\t391.04\r\nRevenue\t391.040\r\nWorking capital\t(23,405)m\r\nRevenue\t391035m'
+  const r = sheetAudit(input, 'Apple', 'bn')
+  assert.deepEqual(
+    r.results.map((x) => x.status),
+    ['Match', 'Mismatch', 'Match', 'Match'],
+  )
+  assert.equal(sheetAudit(input, 'Apple', 'bn', true).summary.matches, 2)
+})
+test('blank and unsupported cells keep their positions, including trailing gaps', () => {
+  const r = sheetAudit(
+    'Metric\t2024\t2023\nRevenue\t\t383285\n\nNet income\t93736\nUnknown\t=1+1\t5',
+  )
+  assert.deepEqual(
+    r.results.map((c) => c.cell),
+    ['B2', 'C2', 'B4', 'C4', 'B5', 'C5'],
+  )
+  assert.equal(r.summary.unsupported, 4)
+  assert.ok(csv(r).includes("'=1+1"))
+})
+test('ambiguous headers, extra values and unknown units fail before an audit', () => {
+  for (const header of [
+    '2024\t2023',
+    'Metric\t2024\tFY2024',
+    'Metric\t2025',
+    'Metric\t',
+    'Metric 2024',
+    'Metric\t2024\nRevenue\t1\t2',
+  ])
+    assert.throws(() => sheetAudit(header))
+  assert.throws(() => sheetAudit('Metric\t2024\nSales\t1', 'Both'))
+  assert.throws(() => sheetAudit('Metric\t2024\nSales\t1', 'Apple', 'k'))
+})
+test('spreadsheet CLI uses the same result and returns status 2 for invalid tables', () => {
+  const input = 'Metric\tFY2024\nCurrent ratio\t1.27x'
+  const run = (args) =>
+    spawnSync(process.execPath, ['cli.mjs', 'Microsoft', ...args], { input, encoding: 'utf8' })
+  assert.equal(run(['--tsv']).status, 0)
+  assert.equal(run(['--tsv', '--exact']).status, 1)
+  assert.equal(run(['--tsv', '--tsv-bn']).status, 2)
+  assert.equal(run(['--tsv', '--csv']).stdout, csv(sheetAudit(input, 'Microsoft')))
+})

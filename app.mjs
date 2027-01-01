@@ -2,6 +2,8 @@ import { reports } from './reports.mjs'
 import { calculate, companies, defaultUnit, groups, periods } from './engine.mjs'
 import { audit, csv, toClaim } from './audit.mjs'
 
+import { sheetAudit } from './sheet.mjs'
+
 const byId = (id) => document.getElementById(id)
 const claims = byId('claims')
 const picker = byId('issuer')
@@ -250,14 +252,15 @@ byId('reset').onclick = () => {
   render()
 }
 
-function download(ext) {
+function download(ext, reportData = report) {
   const isCsv = ext === 'csv'
-  const file = new Blob([isCsv ? csv(report) : JSON.stringify(report, null, 2)], {
+  const file = new Blob([isCsv ? csv(reportData) : JSON.stringify(reportData, null, 2)], {
     type: isCsv ? 'text/csv;charset=utf-8' : 'application/json',
   })
   const link = el('a', '')
   link.href = URL.createObjectURL(file)
-  link.download = issuer.toLowerCase() + '-claim-review.' + ext
+  link.download =
+    reportData.issuer.toLowerCase() + (reportData.years ? '-spreadsheet.' : '-claim-review.') + ext
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
@@ -371,13 +374,109 @@ function renderTable() {
   renderTrace()
 }
 money.onchange = year.onchange = renderTable
+const sheetInput = byId('sheetInput')
+let sheetReport
+function renderSheet() {
+  const table = byId('matrix')
+  const detail = byId('cellDetail')
+  table.replaceChildren()
+  detail.replaceChildren()
+  const summary = byId('sheetSummary')
+  const csvButton = byId('sheetCSV')
+  const jsonButton = byId('sheetJSON')
+  try {
+    sheetReport = sheetAudit(
+      sheetInput.value,
+      byId('sheetCompany').value,
+      byId('sheetUnit').value,
+      byId('sheetExact').checked,
+    )
+  } catch (error) {
+    summary.textContent = error.message
+    csvButton.disabled = jsonButton.disabled = true
+    return
+  }
+  csvButton.disabled = jsonButton.disabled = false
+  const { results, years, summary: totals } = sheetReport
+  summary.textContent =
+    totals.matches +
+    ' of ' +
+    totals.total +
+    ' match · ' +
+    totals.mismatches +
+    ' mismatched · ' +
+    totals.unsupported +
+    ' unsupported'
+  const header = table.createTHead().insertRow()
+  header.append(el('th', 'Metric'), ...years.map((year) => el('th', 'FY' + year)))
+  const body = table.createTBody()
+  function inspect(r, button) {
+    table.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false')
+    button.setAttribute('aria-pressed', 'true')
+    detail.replaceChildren(el('h3', r.cell + ' · ' + r.label + ' · FY' + r.year))
+    if (r.reason) detail.append(el('p', r.reason))
+    else {
+      detail.append(
+        el('p', 'Entered ' + r.raw + ' · Expected ' + format(r.expected) + ' ' + r.unit),
+      )
+      if (r.hint) detail.append(el('p', r.hint))
+      if (!r.exact && r.withinRounding)
+        detail.append(el('p', 'This passes only with rounding allowed.'))
+      detail.append(evidence(r))
+    }
+    detail.append(
+      action('Edit this cell', () => {
+        const lines = sheetInput.value.split('\n')
+        const row = lines[r.line - 1].split('\t')
+        const column = years.indexOf(r.year) + 1
+        let start = lines.slice(0, r.line - 1).join('\n').length + 1
+        if (row.length <= column) {
+          const end = start + lines[r.line - 1].length
+          sheetInput.setRangeText('\t'.repeat(column - row.length + 1), end, end)
+          start = end + column - row.length + 1
+        } else start += row.slice(0, column).join('\t').length + 1
+        sheetInput.focus()
+        sheetInput.setSelectionRange(start, start + r.raw.length)
+      }),
+    )
+  }
+  const initial = results.find((r) => r.status !== 'Match') || results[0]
+  let row
+  results.forEach((r, i) => {
+    if (i % years.length === 0) {
+      row = body.insertRow()
+      row.append(el('th', r.label || 'Missing label'))
+    }
+    const button = action(r.raw.trim() || 'Blank', () => inspect(r, button), 'cell ' + r.status)
+    button.append(el('small', r.cell + ' · ' + r.status))
+    button.setAttribute('aria-pressed', 'false')
+    row.insertCell().append(button)
+    if (r === initial) inspect(r, button)
+  })
+}
+for (const id of ['sheetInput', 'sheetCompany', 'sheetExact', 'sheetUnit'])
+  byId(id).oninput = renderSheet
+byId('sheetCSV').onclick = () => download('csv', sheetReport)
+byId('sheetJSON').onclick = () => download('json', sheetReport)
+byId('sheetExample').onclick = () => {
+  sheetInput.value = sheetInput.defaultValue
+  byId('sheetCompany').value = 'Apple'
+  byId('sheetUnit').value = 'm'
+  byId('sheetExact').checked = false
+  renderSheet()
+}
+
 function showView() {
   const compare = location.hash === '#compare'
-  if (byId('checker').hidden !== compare) window.scrollTo(0, 0)
-  byId('checker').hidden = compare
+  const sheet = location.hash === '#sheet'
+  window.scrollTo(0, 0)
+  byId('checker').hidden = compare || sheet
+  byId('sheet').hidden = !sheet
+  if (sheet) renderSheet()
   byId('explorer').hidden = !compare
   for (const a of document.querySelectorAll('.views a')) {
-    if (a.hash === (compare ? '#compare' : '#check')) a.setAttribute('aria-current', 'page')
+    if (a.hash === (compare ? '#compare' : sheet ? '#sheet' : '#check'))
+      a.setAttribute('aria-current', 'page')
     else a.removeAttribute('aria-current')
   }
   if (compare) renderTable()

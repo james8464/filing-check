@@ -17,6 +17,7 @@
         <h1>Filing Check</h1>
         <div class="views">
           <a href="#check">Check figures</a>
+          <a href="#sheet">Spreadsheet</a>
           <a href="#compare">Compare statements</a>
         </div>
         <a href="https://github.com/james8464/filing-check">GitHub</a>
@@ -181,6 +182,56 @@ FY2024 total assets = $364,980m</textarea>
           </section>
         </div>
       </div>
+      <section id="sheet" hidden aria-labelledby="sheetHeading">
+        <h2 id="sheetHeading">Check a spreadsheet</h2>
+        <p>
+          Copy a rectangle from Excel or Sheets, including the metric names and fiscal years. Cell
+          references start at A1 in the pasted table.
+        </p>
+        <div class="sheetTools">
+          <label
+            >Company
+            <select id="sheetCompany">
+              <option>Apple</option>
+              <option>Microsoft</option>
+            </select></label
+          >
+          <label
+            >Unlabelled amounts
+            <select id="sheetUnit">
+              <option value="m">USD millions</option>
+              <option value="bn">USD billions</option>
+            </select></label
+          >
+          <label><input id="sheetExact" type="checkbox" /> Exact matches only</label>
+          <button id="sheetExample" class="link">Load Apple example</button>
+        </div>
+        <textarea
+          id="sheetInput"
+          aria-label="Tab-separated spreadsheet"
+          rows="6"
+          wrap="off"
+          spellcheck="false"
+        >
+Metric	FY2024	FY2023
+Revenue	391,035	383,285
+Net income	96,995	96,995
+Operating margin	35%	29.8%
+Net margin	24.0%	25.3%</textarea>
+        <p class="hint">
+          Keep % on percentages and x on ratios. Include m or bn to override the money unit. Blank
+          cells stay visible. <a href="examples/apple.tsv" download>Download template</a>
+        </p>
+        <div class="sheetTools">
+          <strong id="sheetSummary" role="status"></strong>
+          <button id="sheetCSV" class="outline">Export CSV</button>
+          <button id="sheetJSON" class="outline">Export JSON</button>
+        </div>
+        <div class="sheetGrid">
+          <div class="sheetScroll"><table id="matrix" aria-label="Results by cell"></table></div>
+          <section id="cellDetail" aria-live="polite"></section>
+        </div>
+      </section>
       <aside aria-label="Sources and scope">
         <p>
           From SEC Company Facts and the FY2024 filings. <a id="apple">Apple, pp. 29 and 31</a> and

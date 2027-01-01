@@ -2,7 +2,10 @@ import { reports } from './reports.mjs'
 import { companies, defaultUnit, review } from './engine.mjs'
 
 export function audit(text, strict = false, issuer = 'Apple') {
-  const results = review(text, strict, issuer)
+  return summarize(review(text, strict, issuer), strict, issuer)
+}
+
+export function summarize(results, strict, issuer) {
   const filings = Object.fromEntries(
     companies.filter((c) => issuer === c || issuer === 'Both').map((c) => [c, reports[c].filing]),
   )
@@ -33,6 +36,7 @@ function field(value) {
 export function csv(report) {
   const rows = [
     [
+      ...(report.years ? ['Cell', 'Original value'] : []),
       'Line',
       'Input',
       'Status',
@@ -58,6 +62,7 @@ export function csv(report) {
   ]
   for (const r of report.results)
     rows.push([
+      ...(report.years ? [r.cell, r.raw] : []),
       r.line,
       r.input,
       r.status,
